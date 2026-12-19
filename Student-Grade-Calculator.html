@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Student Grade Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1b2235;--muted:#667085;--line:#e1e5ee;--accent:#3b5bdb;--ok:#2f9e44;--warn:#e8890c;--bad:#e03131;--gold:#b8860b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141c;--card:#1c2030;--text:#eef0f7;--muted:#9aa3b8;--line:#2e3448;--accent:#7c93ff;--ok:#51cf66;--warn:#ffa94d;--bad:#ff6b6b;--gold:#ffd43b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12141c;--card:#1c2030;--text:#eef0f7;--muted:#9aa3b8;--line:#2e3448;--accent:#7c93ff;--ok:#51cf66;--warn:#ffa94d;--bad:#ff6b6b;--gold:#ffd43b;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+p.sub{margin:0 0 18px;color:var(--muted);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+input{width:100%;padding:10px 12px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button.x{background:transparent;color:var(--bad);padding:6px 10px;font-size:1.1rem}
+.row{display:flex;gap:8px;align-items:flex-end}
+.row>div{flex:1}.row>div.sm{flex:0 0 76px}
+.list{margin-top:12px}
+.item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.item .n{flex:1;font-weight:600}.item .m{color:var(--muted)}
+.badge{font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
+.Fail{color:var(--bad)}.Pass{color:var(--warn)}.Good{color:var(--accent)}.Excellent{color:var(--ok)}
+.hint{font-size:.8rem;color:var(--muted);margin-top:6px}
+.err{color:var(--bad);font-size:.85rem;margin-top:8px;min-height:1.2em}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.stat{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.3rem}.stat span{font-size:.75rem;color:var(--muted)}
+.final{text-align:center;font-size:1.3rem;font-weight:800;padding:12px;border-radius:12px;border:2px solid currentColor}
+.final.Excellent{color:var(--gold)}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Student Grade Calculator</h1>
+<p class="sub">Enter a name, fill in the subject marks, then calculate the result.</p>
+
+<section class="card" id="step1">
+  <label for="name">Step 1: Student name and ID</label>
+  <div class="row"><div><input id="name" placeholder="Student name" autocomplete="off"></div><div style="flex:0 0 130px"><input id="sid" placeholder="Student ID" autocomplete="off" aria-label="Student ID"></div></div>
+  <div class="err" id="e1"></div>
+</section>
+
+<section id="step2">
+  <div class="card">
+    <label>Step 2: Subjects and marks (0–100, last box = ECTS credits)</label>
+    <div id="rows"></div>
+    <div class="err" id="e2"></div>
+    <div class="actions"><button class="ghost" id="more">+ Add subject</button></div>
+    <div class="actions">
+      <button id="calc">Calculate</button>
+      <button class="ghost" id="reset">Start over</button>
+    </div>
+  </div>
+  <div class="card" id="result" hidden></div>
+</section>
+</main>
+
+<script>
+(function(){
+  var PASS=50, PH=["English","Maths","Web","Physics","Chemistry"];
+  var $=function(id){return document.getElementById(id)};
+  function esc(t){return t.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function grade(m){return m>=85?"Excellent":m>=70?"Good":m>=PASS?"Pass":"Fail"}
+  function letter(m){return m>=90?["A+",4]:m>=85?["A",4]:m>=80?["A-",3.75]:m>=75?["B+",3.5]:m>=70?["B",3]:m>=65?["B-",2.75]:m>=60?["C+",2.5]:m>=50?["C",2]:m>=45?["D",1]:["F",0]}
+  function addRow(){
+    var i=$("rows").children.length,d=document.createElement("div");
+    d.className="row";d.style.marginBottom="8px";
+    d.innerHTML='<div><input class="cn" placeholder="'+"Subject name"+'" autocomplete="off" aria-label="Subject '+(i+1)+'"></div>'+
+      '<div class="sm"><input class="cm" type="number" min="0" max="100" placeholder="Mark" inputmode="decimal"></div>'+
+      '<div class="sm"><input class="cc" type="number" min="1" max="30" value="5" inputmode="numeric" aria-label="ECTS credits"></div>';
+    $("rows").appendChild(d);
+  }
+  for(var k=0;k<5;k++)addRow();
+
+  function calculate(){
+    var student=$("name").value.trim();
+    var sid=$("sid").value.trim();
+    if(!student){$("e1").textContent="Please enter the student name.";$("name").focus();return}
+    if(!sid){$("e1").textContent="Please enter the student ID.";$("sid").focus();return}
+    $("e1").textContent="";
+    var list=[],bad=false;
+    Array.prototype.forEach.call($("rows").children,function(r,i){
+      var n=r.querySelector(".cn").value.trim(),mv=r.querySelector(".cm").value.trim(),
+          m=parseFloat(mv),c=parseFloat(r.querySelector(".cc").value);
+      if(!n&&mv==="")return;
+      if(mv===""||isNaN(m)||m<0||m>100){bad=true;return}
+      list.push({n:n||"Subject "+(i+1),m:m,c:(isNaN(c)||c<=0)?5:c});
+    });
+    if(bad){$("e2").textContent="Each subject needs a mark from 0 to 100.";return}
+    if(!list.length){$("e2").textContent="Enter at least one subject and mark.";return}
+    $("e2").textContent="";
+    var tc=0,sum=0,fails=0,gp=0;
+    list.forEach(function(x){tc+=x.c;sum+=x.m*x.c;gp+=letter(x.m)[1]*x.c;if(x.m<PASS)fails++});
+    var avg=sum/tc,gpa=gp/tc;
+    var final=fails>0?"Fail":avg>=85?"Excellent":avg>=70?"Good":"Pass";
+    var msg=fails>0?fails+" subject(s) below "+PASS+". Retake needed.":final==="Excellent"?"Outstanding work! 🏆":"All subjects passed. ✅";
+    var items=list.map(function(x){var g=grade(x.m);
+      return '<div class="item"><span class="n">'+esc(x.n)+'</span><span class="m">'+x.m+' · '+letter(x.m)[0]+'</span><span class="badge '+g+'">'+g+'</span></div>'}).join("");
+    var r=$("result");r.hidden=false;
+    r.innerHTML='<div style="font-weight:700">Result for '+esc(student)+'</div>'+
+      '<div class="hint" style="margin:0 0 4px">ID: '+esc(sid)+'</div>'+
+      '<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><b>'+avg.toFixed(1)+'</b><span>Average</span></div>'+
+      '<div class="stat"><b>'+letter(avg)[0]+'</b><span>Overall grade</span></div>'+
+      '<div class="stat"><b>'+gpa.toFixed(2)+'</b><span>GPA (out of 4)</span></div>'+
+      '<div class="stat"><b>'+(list.length-fails)+'/'+list.length+'</b><span>Passed</span></div></div>'+
+      '<div class="final '+final+'">'+final.toUpperCase()+'</div>'+
+      '<div class="hint" style="text-align:center">'+msg+'</div>'+
+      '<div class="list">'+items+'</div>'+
+      '<div class="hint">Pass ≥ 50 · Good ≥ 70 · Excellent average ≥ 85.<br>Grades: A+ ≥90, A ≥85, A- ≥80, B+ ≥75, B ≥70, B- ≥65, C+ ≥60, C ≥50, D ≥45, F below 45.</div>';
+    r.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+  $("more").onclick=function(){addRow();$("rows").lastChild.querySelector(".cn").focus()};
+  $("calc").onclick=calculate;
+  $("name").onkeydown=function(e){if(e.key==="Enter")$("sid").focus()};
+  $("sid").onkeydown=function(e){if(e.key==="Enter")$("rows").querySelector(".cn").focus()};
+  $("reset").onclick=function(){
+    $("name").value="";$("sid").value="";$("rows").innerHTML="";for(var k=0;k<5;k++)addRow();
+    $("result").hidden=true;$("e1").textContent="";$("e2").textContent="";$("name").focus();
+  };
+})();
+</script>
+</body>
+</html>
